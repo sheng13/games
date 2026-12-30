@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  --ink: #f8fafc;
+  --muted: #b7c5dc;
+  --panel: #101b30;
+  --accent: #6ee7ff;
+  font-family: system-ui, "Microsoft JhengHei", sans-serif;
+  background: #070b18;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: clamp(14px, 4vw, 36px);
+  background: radial-gradient(ellipse at top, #26366e, transparent 62%);
+}
+main { width: min(100%, 520px); margin: auto; }
+a { color: var(--accent); text-underline-offset: .2em; }
+h1 { margin: .35em 0 .15em; font-size: clamp(2rem, 7vw, 3rem); }
+.hint { margin: .4em 0 1em; color: var(--muted); line-height: 1.6; }
+.panel {
+  padding: clamp(10px, 3vw, 20px);
+  background: var(--panel);
+  border: 1px solid #415274;
+  border-radius: 16px;
+  box-shadow: 0 14px 32px #0005;
+}
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.controls button, select, .direction {
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border: 1px solid #63789f;
+  border-radius: 8px;
+  background: #203253;
+  color: var(--ink);
+}
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+button:disabled, button[aria-disabled="true"] { cursor: default; }
+button:disabled { opacity: .55; }
+.controls button:not(:disabled):hover, .direction:hover { background: #2c4774; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.status { min-height: 2.8em; margin: .65rem 0 0; line-height: 1.4; color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

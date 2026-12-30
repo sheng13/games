@@ -23,6 +23,10 @@
 | `/tetris` | [tetris.html](tetris.html) | 霓虹俄羅斯方塊；暫存、下一個方塊、落地預測與消行積分 |
 | `/breakout` | [breakout.html](breakout.html) | 霓虹打磚塊；碰撞、強化道具與多關卡 |
 | `/minesweeper` | [minesweeper.html](minesweeper.html) | 霓虹踩地雷；三檔難度、展開與行動裝置插旗模式 |
+| `/connect4` | [connect4.html](connect4.html) | 四連棋；7 欄 × 6 列，同機雙人 |
+| `/reversi` | [reversi.html](reversi.html) | 黑白棋；同機雙人，提示合法落子並自動跳過無棋可下的回合 |
+| `/sudoku` | [sudoku.html](sudoku.html) | 數獨；三道固定題目、重複數字提示與答案檢查 |
+| `/sokoban` | [sokoban.html](sokoban.html) | 推箱子；三個關卡、撤銷、重玩、方向鍵與觸控按鈕 |
 | `/online` | [online.html](online.html) | 五子棋、三子移動井字棋、西洋棋的雙人房間 |
 | `/luxfatum/download` | [app.py](app.py) | 選用安裝包下載；未設定或檔案不存在時回傳 404 |
 
@@ -98,12 +102,12 @@ export LUXFATUM_INSTALLER="releases/LuxFatum-Setup.exe"
 .venv/bin/python -B -W error::ResourceWarning -m unittest discover -s tests -v
 ```
 
-[test_luxfatum.py](tests/test_luxfatum.py) 檢查頁面回應、猜數字初始化與下載設定，使用隨附文字樣本。[test_gameplay.py](tests/test_gameplay.py) 透過 Node.js 檢查俄羅斯方塊暫存及貪吃蛇邏輯；若沒有 Node.js，這部分會標示跳過，不需 npm 套件。JavaScript 測試以替代 UI／計時器執行邏輯，不等於完整瀏覽器操作測試。
+[test_luxfatum.py](tests/test_luxfatum.py) 檢查頁面回應、猜數字初始化與下載設定，使用隨附文字樣本。[test_new_game_pages.py](tests/test_new_game_pages.py) 檢查四款新遊戲的大廳入口與 Flask 路由。[test_gameplay.py](tests/test_gameplay.py) 透過 Node.js 檢查四款新遊戲、俄羅斯方塊與貪吃蛇的遊戲規則；若沒有 Node.js，這部分會標示跳過，不需 npm 套件。JavaScript 測試以替代 UI／計時器執行邏輯，不等於完整瀏覽器操作測試。
 
-- 本次文件整理未安裝套件、執行遊戲或重跑測試，沒有宣稱測試已通過。
+- 四連棋與黑白棋僅支援同機雙人，不提供 AI 或聯機房間；四款新遊戲的進度不會跨頁保留。
 - 多款遊戲把最高分保存在瀏覽器 `localStorage`；不會同步到其他裝置，清除網站資料後可能遺失。
 - 這是學習與休閒專案，沒有正式帳號、競賽防作弊或持久化房間機制；Socket.IO 設定接受所有來源，公開部署前需另作安全設計。
 - 棋類 AI 是程式內的規則與搜尋邏輯，不會呼叫外部大型語言模型，也不代表專業棋力或完整賽事規則認證。
 - 各遊戲與第三方程式庫名稱、商標屬其權利人；隨附 Socket.IO 的授權請保留原始檔標示。根目錄未附專案授權檔，對外重用程式、素材或安裝包前請先確認權利。
 
-頁首紅黑 SVG 是標題裝飾，不是遊戲截圖。此文件只描述目前原始碼，沒有修改既有程式、CI 設定或部署服務。
+頁首紅黑 SVG 是標題裝飾，不是遊戲截圖。

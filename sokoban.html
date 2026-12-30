@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>推箱子</title>
+<link rel="stylesheet" href="/static/board-games.css">
+<style>
+.board { display: grid; gap: 3px; max-width: 380px; margin: auto; }
+.tile { display: grid; place-items: center; aspect-ratio: 1; border-radius: 5px; background: #17253f; font-size: clamp(1rem, 6vw, 1.7rem); font-weight: 800; }
+.tile[data-state="wall"] { background: #455577; }
+.tile[data-state="goal"] { color: #ffe080; box-shadow: inset 0 0 0 2px #ffe080; }
+.tile[data-state^="box"] { background: #c98c54; color: #19120d; }
+.tile[data-state="box-on-goal"] { background: #71e8ab; }
+.tile[data-state^="player"] { color: #6ee7ff; }
+.tile[data-state="player-on-goal"] { box-shadow: inset 0 0 0 2px #ffe080; }
+.pad { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; justify-content: center; margin-top: .65rem; }
+.pad .direction { padding: 0; }
+.pad .direction:first-child { grid-column: 2; }
+.pad .direction:nth-child(2) { grid-column: 1; }
+</style>
+</head>
+<body><main>
+<a href="/">← 返回遊戲大廳</a>
+<h1>推箱子</h1>
+<p class="hint" id="rules">把所有箱子（■）推到目標（◇）。只能推一個，不能拉。在棋盤上用方向鍵，或點下方按鈕。</p>
+<section class="panel" aria-label="推箱子遊戲">
+  <div id="board" class="board" role="group" tabindex="0" aria-label="推箱子棋盤" aria-describedby="rules map-description"></div>
+  <p id="map-description" class="sr-only"></p>
+  <div class="pad" role="group" aria-label="移動方向">
+    <button type="button" class="direction" data-move="U" aria-label="向上">↑</button>
+    <button type="button" class="direction" data-move="L" aria-label="向左">←</button>
+    <button type="button" class="direction" data-move="D" aria-label="向下">↓</button>
+    <button type="button" class="direction" data-move="R" aria-label="向右">→</button>
+  </div>
+  <p id="status" class="status" role="status"></p>
+  <div class="controls">
+    <button type="button" id="undo">撤銷一步</button>
+    <button type="button" id="reset">重玩本關</button>
+    <button type="button" id="next">下一關</button>
+  </div>
+</section>
+</main>
+<script>
+const levels = [
+  ['######', '# @  #', '# $ .#', '#    #', '######'],
+  ['#######', '#     #', '# .$  #', '#  #$ #', '# @ . #', '#######'],
+  ['########', '#  .   #', '#  #$  #', '# . $@ #', '#   #  #', '#      #', '########']
+];
+const boardElement = document.querySelector('#board');
+const statusElement = document.querySelector('#status');
+const mapDescription = document.querySelector('#map-description');
+const undoButton = document.querySelector('#undo');
+const nextButton = document.querySelector('#next');
+const keys = {ArrowUp: 'U', ArrowLeft: 'L', ArrowDown: 'D', ArrowRight: 'R'};
+const labels = {
+  wall: '牆', floor: '空地', goal: '目標', box: '箱子', 'box-on-goal': '箱子已到位',
+  player: '玩家', 'player-on-goal': '玩家在目標上'
+};
+const symbols = {wall: '', floor: '', goal: '◇', box: '■', 'box-on-goal': '✓', player: '●', 'player-on-goal': '●'};
+let level, width, walls, goals, player, boxes, history, won, tiles;
+
+function loadLevel(index) {
+  level = index;
+  const layout = levels[level];
+  width = layout[0].length;
+  walls = new Set();
+  goals = new Set();
+  boxes = new Set();
+  history = [];
+  boardElement.textContent = '';
+  boardElement.style.gridTemplateColumns = `repeat(${width}, minmax(0, 1fr))`;
+  tiles = Array.from(layout.join(''), (symbol, i) => {
+    if (symbol === '#') walls.add(i);
+    if (symbol === '.') goals.add(i);
+    if (symbol === '$') boxes.add(i);
+    if (symbol === '@') player = i;
+    const tile = document.createElement('span');
+    tile.className = 'tile';
+    tile.setAttribute('aria-hidden', 'true');
+    boardElement.append(tile);
+    return tile;
+  });
+  render();
+}
+
+function move(direction) {
+  if (won) return;
+  // Every level has a closed perimeter, so neither step can wrap a row.
+  const offset = {U: -width, L: -1, D: width, R: 1}[direction];
+  const target = player + offset, beyond = target + offset;
+  const pushing = boxes.has(target);
+  if (walls.has(target) || (pushing && (walls.has(beyond) || boxes.has(beyond)))) return;
+  history.push({player, pushed: pushing ? [target, beyond] : null});
+  if (pushing) {
+    boxes.delete(target);
+    boxes.add(beyond);
+  }
+  player = target;
+  render();
+}
+
+function undo() {
+  const last = history.pop();
+  if (!last) return;
+  player = last.player;
+  if (last.pushed) {
+    boxes.delete(last.pushed[1]);
+    boxes.add(last.pushed[0]);
+  }
+  render();
+}
+
+function resetLevel() { loadLevel(level); }
+
+function stateAt(i) {
+  const goal = goals.has(i);
+  if (walls.has(i)) return 'wall';
+  if (i === player) return goal ? 'player-on-goal' : 'player';
+  if (boxes.has(i)) return goal ? 'box-on-goal' : 'box';
+  return goal ? 'goal' : 'floor';
+}
+
+function render() {
+  const placed = [...boxes].filter(box => goals.has(box)).length;
+  won = placed === goals.size;
+  const map = [];
+  tiles.forEach((tile, i) => {
+    const state = stateAt(i), row = Math.floor(i / width);
+    if (i % width === 0) map.push([`第 ${row + 1} 列`]);
+    map[row].push(labels[state]);
+    tile.setAttribute('data-state', state);
+    tile.textContent = symbols[state];
+  });
+  mapDescription.textContent = map.map(row => row.join('、')).join('。');
+  const lastLevel = level === levels.length - 1;
+  const progress = `第 ${level + 1} / ${levels.length} 關｜${history.length} 步｜箱子 ${placed} / ${goals.size}`;
+  const position = `玩家在第 ${Math.floor(player / width) + 1} 列第 ${player % width + 1} 欄。`;
+  statusElement.textContent = `${progress}。${won ? (lastLevel ? '全部通關！' : '過關！') : position}`;
+  undoButton.disabled = !history.length;
+  nextButton.disabled = !won || lastLevel;
+}
+
+boardElement.addEventListener('keydown', event => {
+  if (!Object.hasOwn(keys, event.key)) return;
+  event.preventDefault();
+  move(keys[event.key]);
+});
+document.querySelectorAll('[data-move]').forEach(button => {
+  button.addEventListener('click', () => move(button.dataset.move));
+});
+undoButton.addEventListener('click', undo);
+document.querySelector('#reset').addEventListener('click', resetLevel);
+nextButton.addEventListener('click', () => {
+  if (!won || level >= levels.length - 1) return;
+  loadLevel(level + 1);
+  boardElement.focus();
+});
+loadLevel(0);
+</script>
+</body>
+</html>

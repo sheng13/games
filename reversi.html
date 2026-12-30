@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黑白棋</title>
+<link rel="stylesheet" href="/static/board-games.css">
+<style>
+.board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 5px; background: #09392d; border-radius: 8px; }
+.square { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; background: #225b49; }
+.square:focus-visible { outline-offset: -3px; }
+.square:not([aria-disabled="true"]):hover { background: #336e58; }
+.piece { width: 72%; aspect-ratio: 1; border-radius: 50%; }
+.square[data-piece="1"] .piece { background: #080e19; border: 2px solid #94a3b8; }
+.square[data-piece="2"] .piece { background: #f8fafc; }
+.square:not([aria-disabled="true"]) .piece { width: 24%; border: 2px solid #a5f3d7; }
+</style>
+</head>
+<body><main>
+<a href="/">← 返回遊戲大廳</a>
+<h1>黑白棋</h1>
+<p class="hint" id="rules">同機雙人，黑棋先手。在亮點落子，夾住的對手棋子會翻面。可點選，或用方向鍵移動、Enter 落子。</p>
+<section class="panel" aria-label="黑白棋遊戲">
+  <div id="board" class="board" role="group" aria-label="八乘八棋盤" aria-describedby="rules"></div>
+  <p id="status" class="status" role="status"></p>
+  <div class="controls"><button type="button" id="reset">重新開局</button></div>
+</section>
+</main>
+<script>
+const size = 8;
+const names = ['空格', '黑棋', '白棋'];
+const boardElement = document.querySelector('#board');
+const statusElement = document.querySelector('#status');
+let board, turn, finished, focused;
+
+const cells = Array.from({length: size * size}, (_, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'square';
+  const piece = document.createElement('span');
+  piece.className = 'piece';
+  button.append(piece);
+  button.addEventListener('click', () => play(index));
+  button.addEventListener('focus', () => setTabStop(index));
+  button.addEventListener('keydown', event => {
+    const steps = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]};
+    if (!Object.hasOwn(steps, event.key)) return;
+    const [dr, dc] = steps[event.key];
+    const row = Math.floor(index / size) + dr, col = index % size + dc;
+    event.preventDefault();
+    if (inside(row, col)) cells[row * size + col].focus();
+  });
+  boardElement.append(button);
+  return button;
+});
+
+function inside(row, col) {
+  return row >= 0 && row < size && col >= 0 && col < size;
+}
+
+function setTabStop(index) {
+  if (focused !== undefined) cells[focused].tabIndex = -1;
+  cells[index].tabIndex = 0;
+  focused = index;
+}
+
+function captures(index, color) {
+  if (board[index] !== 0) return [];
+  const row = Math.floor(index / size), col = index % size;
+  const flipped = [];
+  for (const dr of [-1, 0, 1]) for (const dc of [-1, 0, 1]) {
+    if (!dr && !dc) continue;
+    const line = [];
+    let r = row + dr, c = col + dc;
+    while (inside(r, c) && board[r * size + c] === 3 - color) {
+      line.push(r * size + c);
+      r += dr;
+      c += dc;
+    }
+    if (inside(r, c) && board[r * size + c] === color) flipped.push(...line);
+  }
+  return flipped;
+}
+
+function legalMoves(color) {
+  return board.flatMap((_, index) => captures(index, color).length ? [index] : []);
+}
+
+function play(index) {
+  if (finished) return;
+  const flipped = captures(index, turn);
+  if (!flipped.length) return;
+  board[index] = turn;
+  flipped.forEach(i => { board[i] = turn; });
+  const opponent = 3 - turn;
+  let moves = legalMoves(opponent);
+  if (moves.length) {
+    turn = opponent;
+    render(moves);
+  } else {
+    moves = legalMoves(turn);
+    finished = moves.length === 0;
+    render(moves, finished ? '' : `${names[opponent]}無法落子，跳過一回合。`);
+  }
+}
+
+function render(moves, notice = '') {
+  cells.forEach((cell, index) => {
+    const legal = moves.includes(index);
+    cell.setAttribute('data-piece', board[index]);
+    cell.setAttribute('aria-disabled', String(!legal));
+    cell.setAttribute('aria-label', `第 ${Math.floor(index / size) + 1} 列第 ${index % size + 1} 欄，${names[board[index]]}${legal ? '，可落子' : ''}`);
+  });
+  const black = board.filter(piece => piece === 1).length;
+  const white = board.filter(piece => piece === 2).length;
+  const outcome = finished ? (black === white ? '和局！' : `${names[black > white ? 1 : 2]}獲勝！`) : `輪到${names[turn]}`;
+  statusElement.textContent = `${notice}${outcome}｜黑 ${black}：白 ${white}`;
+}
+
+function reset() {
+  board = Array(size * size).fill(0);
+  board[27] = board[36] = 2;
+  board[28] = board[35] = 1;
+  turn = 1;
+  finished = false;
+  const moves = legalMoves(turn);
+  cells.forEach(cell => { cell.tabIndex = -1; });
+  setTabStop(moves[0]);
+  render(moves);
+}
+
+document.querySelector('#reset').addEventListener('click', reset);
+reset();
+</script>
+</body>
+</html>

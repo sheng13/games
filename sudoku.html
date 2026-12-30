@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>數獨</title>
+<link rel="stylesheet" href="/static/board-games.css">
+<style>
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; background: #879ab9; padding: 2px; }
+.box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #556781; }
+.box input { min-width: 0; width: 100%; aspect-ratio: 1; border: 0; border-radius: 0; padding: 0; text-align: center; background: #192b49; color: #8eeaff; font-size: clamp(1rem, 4.5vw, 1.55rem); }
+.box input:read-only { color: #f8fafc; background: #0d1729; font-weight: 800; }
+.box input.conflict { color: #fff1f2; background: #762b40; font-weight: 800; text-decoration: underline; }
+.box input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+</style>
+</head>
+<body><main>
+<a href="/">← 返回遊戲大廳</a>
+<h1>數獨</h1>
+<p class="hint" id="rules">填入 1–9，讓每列、每欄及每個 3 × 3 宮都沒有重複數字。粗體數字是固定提示。</p>
+<section class="panel" aria-label="數獨遊戲">
+  <div id="board" class="board" role="group" aria-label="九乘九棋盤" aria-describedby="rules"></div>
+  <div class="controls">
+    <label for="puzzle">題目</label>
+    <select id="puzzle"><option value="0">第 1 題</option><option value="1">第 2 題</option><option value="2">第 3 題</option></select>
+    <button type="button" id="check">檢查答案</button>
+    <button type="button" id="reset">重填本題</button>
+  </div>
+  <p id="status" class="status" role="status"></p>
+</section>
+</main>
+<script>
+const puzzles = [
+  '028710000704539002509620741060973025970052010802061930186007200090086004007205060',
+  '200530100100006057300800096429000718030100029010209630071080000800693001960750040',
+  '007900306800001700100500080608315000501040000074006103240060500000100904700000038'
+];
+const boardElement = document.querySelector('#board');
+const statusElement = document.querySelector('#status');
+const puzzleSelect = document.querySelector('#puzzle');
+const cells = [];
+const units = [];
+for (let i = 0; i < 9; i++) {
+  const box = document.createElement('div');
+  box.className = 'box';
+  boardElement.append(box);
+  const group = [];
+  for (let j = 0; j < 9; j++) {
+    const row = 3 * Math.floor(i / 3) + Math.floor(j / 3);
+    const col = 3 * (i % 3) + j % 3;
+    const index = 9 * row + col;
+    group.push(index);
+    const cell = document.createElement('input');
+    cell.type = 'text';
+    cell.inputMode = 'numeric';
+    cell.autocomplete = 'off';
+    cell.setAttribute('aria-label', `第 ${row + 1} 列第 ${col + 1} 欄`);
+    cell.addEventListener('input', () => {
+      cell.value = cell.value.replace(/[^1-9]/g, '').slice(-1);
+      showConflicts(new Set());
+      statusElement.textContent = remaining();
+    });
+    cell.addEventListener('keydown', event => {
+      const dr = (event.key === 'ArrowDown') - (event.key === 'ArrowUp');
+      const dc = (event.key === 'ArrowRight') - (event.key === 'ArrowLeft');
+      if (!dr && !dc) return;
+      event.preventDefault();
+      if (row + dr >= 0 && row + dr < 9 && col + dc >= 0 && col + dc < 9) {
+        cells[9 * (row + dr) + col + dc].focus();
+      }
+    });
+    cell.addEventListener('focus', () => cell.select());
+    cells[index] = cell;
+    box.append(cell);
+  }
+  units.push(group, Array.from({length: 9}, (_, j) => 9 * i + j),
+    Array.from({length: 9}, (_, j) => 9 * j + i));
+}
+
+function remaining() {
+  return `尚有 ${cells.filter(cell => !cell.value).length} 格未填。`;
+}
+
+function showConflicts(conflicts) {
+  cells.forEach((cell, index) => {
+    const conflict = conflicts.has(index);
+    cell.className = conflict ? 'conflict' : '';
+    cell.setAttribute('aria-invalid', String(conflict));
+  });
+}
+
+function loadPuzzle(index) {
+  puzzleSelect.value = String(index);
+  cells.forEach((cell, i) => {
+    const given = puzzles[index][i];
+    cell.value = given === '0' ? '' : given;
+    cell.readOnly = given !== '0';
+  });
+  showConflicts(new Set());
+  statusElement.textContent = remaining();
+}
+
+function check() {
+  const conflicts = new Set();
+  for (const unit of units) {
+    const seen = new Map();
+    for (const index of unit) {
+      const value = cells[index].value;
+      if (!value) continue;
+      if (seen.has(value)) {
+        conflicts.add(index);
+        conflicts.add(seen.get(value));
+      } else seen.set(value, index);
+    }
+  }
+  showConflicts(conflicts);
+  statusElement.textContent = conflicts.size ? '有重複的數字，請查看標記的格子。'
+    : cells.some(cell => !cell.value) ? remaining() : '完成！每列、每欄及每宮都正確。';
+}
+
+puzzleSelect.addEventListener('change', () => loadPuzzle(Number(puzzleSelect.value)));
+document.querySelector('#reset').addEventListener('click', () => loadPuzzle(Number(puzzleSelect.value)));
+document.querySelector('#check').addEventListener('click', check);
+loadPuzzle(0);
+</script>
+</body>
+</html>

@@ -113,6 +113,26 @@ def minesweeper():
     return send_from_directory(app.root_path, "minesweeper.html")
 
 
+@app.get("/connect4")
+def connect_four():
+    return send_from_directory(app.root_path, "connect4.html")
+
+
+@app.get("/reversi")
+def reversi():
+    return send_from_directory(app.root_path, "reversi.html")
+
+
+@app.get("/sudoku")
+def sudoku():
+    return send_from_directory(app.root_path, "sudoku.html")
+
+
+@app.get("/sokoban")
+def sokoban():
+    return send_from_directory(app.root_path, "sokoban.html")
+
+
 @app.get("/luxfatum/download")
 def download_luxfatum():
     installer = app.config.get("LUXFATUM_INSTALLER")

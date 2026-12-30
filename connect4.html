@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四連棋</title>
+<link rel="stylesheet" href="/static/board-games.css">
+<style>
+.board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #284789; padding: 4px; border-radius: 10px; }
+.column { display: grid; gap: 4px; padding: 0 3px 4px; border: 0; border-radius: 5px; background: transparent; color: #f8fafc; }
+.column:not([aria-disabled="true"]):hover { background: #375dab; }
+.disc { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: #101b30; font-weight: 800; }
+.disc[data-piece="1"] { background: #ff7585; color: #350c1b; }
+.disc[data-piece="2"] { background: #ffe080; color: #392405; }
+.disc.winning { box-shadow: inset 0 0 0 3px currentColor; }
+</style>
+</head>
+<body><main>
+<a href="/">← 返回遊戲大廳</a>
+<h1>四連棋</h1>
+<p class="hint" id="rules">同機雙人。紅棋（×）先手，選一欄讓棋子落到底。橫、直、斜先連成四顆就獲勝。</p>
+<section class="panel" aria-label="四連棋遊戲">
+  <div id="board" class="board" role="group" aria-label="落子欄位" aria-describedby="rules"></div>
+  <p id="status" class="status" role="status"></p>
+  <div class="controls"><button type="button" id="reset">重新開局</button></div>
+</section>
+</main>
+<script>
+const rows = 6, cols = 7;
+const names = ['空', '紅棋', '黃棋'];
+const symbols = ['', '×', '○'];
+const boardElement = document.querySelector('#board');
+const statusElement = document.querySelector('#status');
+let board, turn, result, winning;
+
+const columns = Array.from({length: cols}, (_, col) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'column';
+  button.textContent = col + 1;
+  button.addEventListener('click', () => drop(col));
+  const discs = Array.from({length: rows}, () => {
+    const disc = document.createElement('span');
+    disc.setAttribute('aria-hidden', 'true');
+    button.append(disc);
+    return disc;
+  });
+  boardElement.append(button);
+  return {button, discs};
+});
+
+function lineThrough(row, col) {
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const line = [row * cols + col];
+    for (const sign of [-1, 1]) {
+      let r = row + sign * dr, c = col + sign * dc;
+      while (board[r]?.[c] === turn) {
+        line.push(r * cols + c);
+        r += sign * dr;
+        c += sign * dc;
+      }
+    }
+    if (line.length >= 4) return line;
+  }
+  return [];
+}
+
+function drop(col) {
+  if (result !== null || board[0][col] !== 0) return;
+  let row = rows - 1;
+  while (board[row][col]) row--;
+  board[row][col] = turn;
+  winning = lineThrough(row, col);
+  if (winning.length) result = turn;
+  else if (board[0].every(Boolean)) result = 0;
+  else turn = 3 - turn;
+  render();
+}
+
+function render() {
+  columns.forEach(({button, discs}, col) => {
+    const full = board[0][col] !== 0;
+    button.setAttribute('aria-disabled', String(result !== null || full));
+    const contents = board.map(row => names[row[col]]).join('、');
+    button.setAttribute('aria-label', `第 ${col + 1} 欄${full ? '（已滿）' : ''}，由上至下：${contents}`);
+    discs.forEach((disc, row) => {
+      const value = board[row][col];
+      disc.setAttribute('data-piece', value);
+      disc.className = winning.includes(row * cols + col) ? 'disc winning' : 'disc';
+      disc.textContent = symbols[value];
+    });
+  });
+  statusElement.textContent = result === null ? `輪到${names[turn]} ${symbols[turn]}`
+    : result === 0 ? '棋盤已滿，和局！' : `${names[result]}獲勝！`;
+}
+
+function reset() {
+  board = Array.from({length: rows}, () => Array(cols).fill(0));
+  turn = 1;
+  result = null;
+  winning = [];
+  render();
+}
+
+document.querySelector('#reset').addEventListener('click', reset);
+reset();
+</script>
+</body>
+</html>
